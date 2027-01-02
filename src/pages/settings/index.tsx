@@ -227,7 +227,21 @@ const SettingsPage = () => {
             <Tab key="playback" title="播放">
               <PlaybackSettingsTab audioQuality={system.audioQuality} control={system.control} />
             </Tab>
-            <Tab key="general" title="常规">
+            <Tab key="desktopLyrics" title="桌面歌词">
+              <DesktopLyricsSettingsTab control={system.control} />
+            </Tab>
+            {window.electron?.videoLyrics?.api ? (
+              <Tab key="videoLyrics" title="AI识词">
+                <VideoApiSettings />
+              </Tab>
+            ) : null}
+            <Tab key="menu" title="菜单">
+              <MenuSettings control={system.control} />
+            </Tab>
+            <Tab key="shortcut" title="快捷键">
+              <ShortcutSettingsPage />
+            </Tab>
+            <Tab key="general" title="其他">
               <SystemSettingsTab
                 appVersion={system.appVersion}
                 control={system.control}
@@ -236,20 +250,6 @@ const SettingsPage = () => {
                 setValue={system.setValue}
               />
             </Tab>
-            <Tab key="desktopLyrics" title="桌面歌词">
-              <DesktopLyricsSettingsTab control={system.control} />
-            </Tab>
-            <Tab key="menu" title="菜单">
-              <MenuSettings control={system.control} />
-            </Tab>
-            <Tab key="shortcut" title="快捷键">
-              <ShortcutSettingsPage />
-            </Tab>
-            {window.electron?.videoLyrics?.api ? (
-              <Tab key="videoLyrics" title="视频歌词">
-                <VideoApiSettings />
-              </Tab>
-            ) : null}
           </Tabs>
         </div>
       </div>

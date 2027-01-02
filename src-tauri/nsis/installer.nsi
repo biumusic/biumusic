@@ -794,7 +794,22 @@ Function BiuInstallWorker
   ; Even when copying finishes instantly, keep the installing page up for one
   ; full carousel round (4 slides x 3000ms in installingpage.xml). Running the
   ; sleep on the worker thread keeps the UI thread pumping so the slides animate.
-  Sleep 12000
+  ; Animate the progress bar across the same window so it never freezes at 10%:
+  ; ~12 steps of 1s, advancing ~8% each tick up to 100%.
+  StrCpy $0 10
+  StrCpy $1 0
+  BiuInstallProgressLoop:
+    Sleep 1000
+    IntOp $0 $0 + 8
+    ${If} $0 > 100
+      StrCpy $0 100
+    ${EndIf}
+    nsNiuniuSkin::SetControlAttribute $hDlg "slrProgress" "value" "$0"
+    nsNiuniuSkin::SetControlAttribute $hDlg "progress_pos" "text" "$0%"
+    IntOp $1 $1 + 1
+    IntCmp $1 12 0 0 BiuInstallProgressLoop
+  nsNiuniuSkin::SetControlAttribute $hDlg "slrProgress" "value" "100"
+  nsNiuniuSkin::SetControlAttribute $hDlg "progress_pos" "text" "100%"
 FunctionEnd
 
 Function OnBtnInstallDui
