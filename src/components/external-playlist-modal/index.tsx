@@ -679,7 +679,7 @@ const ExternalPlaylistImportFlow = ({ onFinished, onBusyChange }: Props) => {
             </div>
           </div>
           {renderKugouLoginPanel()}
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-4">
             {kugouLoggedIn ? (
               <>
                 <span className="text-success text-xs">酷狗已登录</span>
