@@ -1,11 +1,13 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 
-import { Spinner, addToast } from "@heroui/react";
+import { Spinner } from "@heroui/react";
 
 import VirtualGridPageList from "@/components/virtual-grid-page-list";
 import { getRelationRelations } from "@/service/relation-relations";
-import { getWebInterfaceWbiSearchType, type SearchUserItem } from "@/service/web-interface-search-type";
+import { type SearchUserItem } from "@/service/web-interface-search-type";
 
+import SearchBlocked from "../search-blocked";
+import { searchByType, useSearchList } from "../use-search-list";
 import SearchHeader from "./search-header";
 import UserCard from "./user-card";
 import { getSortParams, type SearchUserItemWithRelation, type UserSortKey } from "./utils";
@@ -16,24 +18,22 @@ interface UserListProps {
 }
 
 export default function UserList({ keyword, getScrollElement }: UserListProps) {
-  const [list, setList] = useState<SearchUserItemWithRelation[]>([]);
   const [sortKey, setSortKey] = useState<UserSortKey>("default");
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [initialLoading, setInitialLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
 
   const fetchPage = useCallback(
-    async (pn: number) => {
+    async (pn: number, signal: AbortSignal) => {
       const { order, order_sort } = getSortParams(sortKey);
-      const res = await getWebInterfaceWbiSearchType<SearchUserItem>({
-        search_type: "bili_user",
-        keyword,
-        page: pn,
-        page_size: 24,
-        order,
-        order_sort,
-      });
+      const res = await searchByType<SearchUserItem>(
+        {
+          search_type: "bili_user",
+          keyword,
+          page: pn,
+          page_size: 24,
+          order,
+          order_sort,
+        },
+        signal,
+      );
       let items: SearchUserItemWithRelation[] = [];
       const rawItems = res?.data?.result ?? [];
       const total = res?.data?.numResults ?? 0;
@@ -62,45 +62,7 @@ export default function UserList({ keyword, getScrollElement }: UserListProps) {
     [keyword, sortKey],
   );
 
-  const loadMore = useCallback(async () => {
-    if (loadingMore || !hasMore) return;
-    try {
-      setLoadingMore(true);
-      const nextPage = page + 1;
-      const { items, total } = await fetchPage(nextPage);
-      setList(prev => {
-        const newList = [...prev, ...items];
-        setHasMore(newList.length < total);
-        return newList;
-      });
-      setPage(nextPage);
-    } catch {
-      addToast({ title: "加载更多失败", color: "danger" });
-    } finally {
-      setLoadingMore(false);
-    }
-  }, [page, loadingMore, hasMore, fetchPage]);
-
-  const retryInitial = useCallback(async () => {
-    if (!keyword) return;
-    setInitialLoading(true);
-    setList([]);
-    setPage(1);
-    setHasMore(true);
-    try {
-      const { items, total } = await fetchPage(1);
-      setList(items);
-      setHasMore(items.length < total);
-    } catch {
-      addToast({ title: "加载失败", color: "danger" });
-    } finally {
-      setInitialLoading(false);
-    }
-  }, [fetchPage, keyword]);
-
-  useEffect(() => {
-    retryInitial();
-  }, [retryInitial]);
+  const { list, initialLoading, loadingMore, blocked, hasMore, loadMore, retry } = useSearchList(fetchPage);
 
   if (initialLoading) {
     return (
@@ -115,17 +77,20 @@ export default function UserList({ keyword, getScrollElement }: UserListProps) {
   return (
     <>
       <SearchHeader sortKey={sortKey} onSortChange={setSortKey} />
-      <VirtualGridPageList
-        items={list}
-        itemKey="mid"
-        renderItem={renderItem}
-        getScrollElement={getScrollElement}
-        onLoadMore={loadMore}
-        hasMore={hasMore}
-        loading={loadingMore}
-        rowHeight={240}
-        className="px-4"
-      />
+      {(!blocked || list.length > 0) && (
+        <VirtualGridPageList
+          items={list}
+          itemKey="mid"
+          renderItem={renderItem}
+          getScrollElement={getScrollElement}
+          onLoadMore={loadMore}
+          hasMore={hasMore}
+          loading={loadingMore}
+          rowHeight={240}
+          className="px-4"
+        />
+      )}
+      {blocked && <SearchBlocked onRetry={retry} />}
     </>
   );
 }
