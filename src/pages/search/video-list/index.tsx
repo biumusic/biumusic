@@ -1,15 +1,17 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 
 import { addToast, Spinner } from "@heroui/react";
 
 import { stripHtml } from "@/common/utils/str";
 import { formatUrlProtocol } from "@/common/utils/url";
 import Empty from "@/components/empty";
-import { getWebInterfaceWbiSearchType, type SearchVideoItem } from "@/service/web-interface-search-type";
+import { type SearchVideoItem } from "@/service/web-interface-search-type";
 import { useModalStore } from "@/store/modal";
 import { usePlayList } from "@/store/play-list";
 import { useSettings } from "@/store/settings";
 
+import SearchBlocked from "../search-blocked";
+import { searchByType, useSearchList } from "../use-search-list";
 import GridList from "./grid-list";
 import List from "./list";
 import SearchHeader, { type SortOrder } from "./search-header";
@@ -24,22 +26,20 @@ export default function SearchVideo({ keyword, getScrollElement }: SearchVideoPr
 
   const [musicOnly, setMusicOnly] = useState(true);
   const [order, setOrder] = useState<SortOrder>("totalrank");
-  const [list, setList] = useState<SearchVideoItem[]>([]);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [initialLoading, setInitialLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
 
   const fetchPage = useCallback(
-    async (pn: number) => {
-      const res = await getWebInterfaceWbiSearchType<SearchVideoItem>({
-        search_type: "video",
-        keyword,
-        page: pn,
-        page_size: 24,
-        order,
-        ...(musicOnly && { tids: 3 }), // 音乐分区ID为3
-      });
+    async (pn: number, signal: AbortSignal) => {
+      const res = await searchByType<SearchVideoItem>(
+        {
+          search_type: "video",
+          keyword,
+          page: pn,
+          page_size: 24,
+          order,
+          ...(musicOnly && { tids: 3 }), // 音乐分区ID为3
+        },
+        signal,
+      );
       const items = res?.data?.result ?? [];
       const total = res?.data?.numResults ?? 0;
       return { items, total };
@@ -47,45 +47,7 @@ export default function SearchVideo({ keyword, getScrollElement }: SearchVideoPr
     [keyword, musicOnly, order],
   );
 
-  const loadMore = useCallback(async () => {
-    if (loadingMore || !hasMore) return;
-    try {
-      setLoadingMore(true);
-      const nextPage = page + 1;
-      const { items, total } = await fetchPage(nextPage);
-      setList(prev => {
-        const newList = [...prev, ...items];
-        setHasMore(newList.length < total);
-        return newList;
-      });
-      setPage(nextPage);
-    } catch {
-      addToast({ title: "加载更多失败", color: "danger" });
-    } finally {
-      setLoadingMore(false);
-    }
-  }, [page, loadingMore, hasMore, fetchPage]);
-
-  const retryInitial = useCallback(async () => {
-    if (!keyword) return;
-    setInitialLoading(true);
-    setList([]);
-    setPage(1);
-    setHasMore(true);
-    try {
-      const { items, total } = await fetchPage(1);
-      setList(items);
-      setHasMore(items.length < total);
-    } catch {
-      addToast({ title: "加载失败", color: "danger" });
-    } finally {
-      setInitialLoading(false);
-    }
-  }, [fetchPage, keyword]);
-
-  useEffect(() => {
-    retryInitial();
-  }, [retryInitial]);
+  const { list, initialLoading, loadingMore, blocked, hasMore, loadMore, retry } = useSearchList(fetchPage);
 
   const handlePlayAll = useCallback(async () => {
     const items = list.map(item => ({
@@ -174,7 +136,7 @@ export default function SearchVideo({ keyword, getScrollElement }: SearchVideoPr
           <Spinner label="加载中" />
         </div>
       )}
-      {!initialLoading && !list?.length && <Empty className="min-h-[280px]" />}
+      {!initialLoading && !blocked && !list?.length && <Empty className="min-h-[280px]" />}
       {!initialLoading && list?.length > 0 && (
         <>
           {displayMode === "card" ? (
@@ -198,6 +160,7 @@ export default function SearchVideo({ keyword, getScrollElement }: SearchVideoPr
           )}
         </>
       )}
+      {blocked && <SearchBlocked onRetry={retry} />}
     </>
   );
 }
