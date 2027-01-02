@@ -807,7 +807,8 @@ Function BiuInstallWorker
     nsNiuniuSkin::SetControlAttribute $hDlg "slrProgress" "value" "$0"
     nsNiuniuSkin::SetControlAttribute $hDlg "progress_pos" "text" "$0%"
     IntOp $1 $1 + 1
-    IntCmp $1 12 0 0 BiuInstallProgressLoop
+    ; IntCmp val1 val2 equal less greater: keep looping while $1 < 12
+    IntCmp $1 12 0 BiuInstallProgressLoop 0
   nsNiuniuSkin::SetControlAttribute $hDlg "slrProgress" "value" "100"
   nsNiuniuSkin::SetControlAttribute $hDlg "progress_pos" "text" "100%"
 FunctionEnd
