@@ -272,7 +272,7 @@ const FavoritesEditModal = ({ mid, bbpId, source = "bilibili", isOpen, onOpenCha
           <ModalBody className="min-h-0 p-0">
             {/* 新建模式下显示来源选择 */}
             {!isEditMode && (
-              <div className="px-4 pb-2">
+              <div className={effectiveSource === "external" ? "px-4 pb-1" : "px-4 pb-2"}>
                 <Tabs
                   aria-label="选择类型"
                   selectedKey={effectiveSource}
@@ -304,7 +304,7 @@ const FavoritesEditModal = ({ mid, bbpId, source = "bilibili", isOpen, onOpenCha
               </div>
             )}
             {effectiveSource === "external" ? (
-              <ScrollContainer className="px-4 py-3 pb-4">
+              <ScrollContainer className="px-4 pt-1 pb-4">
                 <ExternalPlaylistImportFlow onFinished={() => onOpenChange(false)} onBusyChange={setImportBusy} />
               </ScrollContainer>
             ) : (
