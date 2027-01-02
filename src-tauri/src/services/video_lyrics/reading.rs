@@ -231,17 +231,20 @@ pub(super) fn is_ideograph(symbol: &str) -> bool {
     })
 }
 
-// 按相邻两字之间笔画最少的一列切开。
-fn shapes(line: usize, sheet: &Sheet, wanted: impl Fn(&Glyph) -> bool) -> Vec<Shape> {
-    let (w, h) = (sheet.ink.width() as usize, sheet.ink.height() as usize);
-    let raw = sheet.ink.as_raw();
+/// 每个字在笔画图里的外框：左、上、右、下，右和下不含在内。没有笔画的字为 None。
+/// 按相邻两字之间笔画最少的一列切开。
+pub(super) fn boxes(glyphs: &[Glyph], ink: &GrayImage) -> Vec<Option<[usize; 4]>> {
+    let (w, h) = (ink.width() as usize, ink.height() as usize);
+    if w == 0 {
+        return vec![None; glyphs.len()];
+    }
+    let raw = ink.as_raw();
     let mut columns = vec![0u32; w];
     for row in raw.chunks_exact(w) {
         for (n, &p) in columns.iter_mut().zip(row) {
             *n += u32::from(p == 0);
         }
     }
-    let glyphs = &sheet.text.glyphs;
     let mut cuts = vec![0];
     for pair in glyphs.windows(2) {
         let (a, gap) = (pair[0].at, pair[1].at - pair[0].at);
@@ -253,23 +256,34 @@ fn shapes(line: usize, sheet: &Sheet, wanted: impl Fn(&Glyph) -> bool) -> Vec<Sh
         cuts.push(quiet[quiet.len() / 2].max(previous));
     }
     cuts.push(w);
-    let mut result = Vec::new();
-    for (index, glyph) in glyphs.iter().enumerate() {
-        if !wanted(glyph) {
-            continue;
-        }
-        let (a, b) = (cuts[index], cuts[index + 1]);
-        let (mut left, mut right, mut top, mut bottom) = (w, 0, h, 0);
-        for y in 0..h {
-            for x in a..b {
-                if raw[y * w + x] == 0 {
-                    left = left.min(x);
-                    right = right.max(x + 1);
-                    top = top.min(y);
-                    bottom = y + 1;
+    cuts.windows(2)
+        .take(glyphs.len())
+        .map(|cut| {
+            let (mut left, mut right, mut top, mut bottom) = (w, 0, h, 0);
+            for y in 0..h {
+                for x in cut[0]..cut[1] {
+                    if raw[y * w + x] == 0 {
+                        left = left.min(x);
+                        right = right.max(x + 1);
+                        top = top.min(y);
+                        bottom = y + 1;
+                    }
                 }
             }
-        }
+            (right > left).then_some([left, top, right, bottom])
+        })
+        .collect()
+}
+
+fn shapes(line: usize, sheet: &Sheet, wanted: impl Fn(&Glyph) -> bool) -> Vec<Shape> {
+    let w = sheet.ink.width() as usize;
+    let raw = sheet.ink.as_raw();
+    let glyphs = &sheet.text.glyphs;
+    let mut result = Vec::new();
+    for (index, bounds) in boxes(glyphs, sheet.ink).into_iter().enumerate() {
+        let Some([left, top, right, bottom]) = bounds.filter(|_| wanted(&glyphs[index])) else {
+            continue;
+        };
         if right < left + 6 || bottom < top + 6 {
             continue;
         }

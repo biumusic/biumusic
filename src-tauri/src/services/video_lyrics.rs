@@ -15,6 +15,7 @@ pub mod source;
 mod transcript;
 mod upright;
 mod voice;
+mod voicing;
 mod worker;
 
 use std::fs::{File, OpenOptions};

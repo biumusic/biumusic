@@ -12,7 +12,7 @@ use super::{
     pack,
     reading::{self, Piece, Sheet, Text},
     remote::{self, Client, Question, Report},
-    upright,
+    upright, voicing,
 };
 
 /// 平均把握低于此值的一行多半不是文字。
@@ -546,6 +546,10 @@ impl Transcript {
                 break;
             }
         }
+        // 浊点、半浊点太小，模型常常看不清，读完再对着画面核对一次。
+        voicing::settle(&mut text, &row.fused, &row.single, &row.ink, |c| {
+            self.model.symbol(c).to_owned()
+        });
         Ok(text)
     }
 
